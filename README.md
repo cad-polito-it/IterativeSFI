@@ -4,7 +4,7 @@ This is the code repository for the paper **An Effective Iterative Statistical F
 
 
 ## Overview
-**IterativeFI** is an open-source software designed to test the resilience of deep learning algorithms against the occurrence of random-hardware faults. The intent of the framework is to execute advanced statistical fault injection analyses by extending the available and known fault models in the literature.
+**IterativeSFI** is an open-source software designed to test the resilience of deep learning algorithms against the occurrence of random-hardware faults. The intent of the framework is to execute advanced statistical fault injection analyses by extending the available and known fault models in the literature.
 
 ## Projects structure
 
@@ -24,7 +24,7 @@ This project is structured as follows:
 
 To get started, first clone the repository from GitHub:
 
-`git clone https://github.com/cad-polito-it/IterativeFI.git`
+`git clone https://github.com/cad-polito-it/IterativeSFI.git`
 
 ## Creating a Python Environment
 It is recommended to create a virtual environment to manage your dependencies. You can do this using venv:
