@@ -78,7 +78,7 @@ Before running a campaign, it's important to understand how to target specific p
 **How do I know the layer names?** If you are unsure of the internal layer names of a specific network, you can extract them using our utility script:
 
 ```bash
-python utils/extract_layers.py -weights_path ./networks/weights/best_mnist_cnn.pt
+python3 utils/extract_layers.py -weights_path ./networks/weights/best_mnist_cnn.pt
 ```
 
 ## Running Campaigns
@@ -91,7 +91,7 @@ To run the **One step SFI** run the following command using the proper arguments
 
 ```bash
 
-python one_step_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -layer_name conv1 -results_path ./results -e_goal 0.01 -conf 0.99 -p 0.5 -seed 0
+python3 one_step_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -layer_name conv1 -results_path ./results -e_goal 0.01 -conf 0.99 -p 0.5 -seed 0
 
 ```
 
@@ -114,7 +114,7 @@ To run the proposed **Iterative SFI** campaign, use the `iterative_fi.py` script
 
 ```bash
 
-python iterative_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -layer_name conv1 -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0
+python3 iterative_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -layer_name conv1 -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0
 
 ```
 
