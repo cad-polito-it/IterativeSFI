@@ -89,6 +89,16 @@ python3 utils/extract_layers.py -weights_path ./networks/weights/best_mnist_cnn.
 
 To run the **One step SFI** run the following command using the proper arguments:
 
+**1. Networkwise:**
+
+```bash
+
+python3 one_step_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -results_path ./results -e_goal 0.01 -conf 0.99 -p 0.5 -seed 0
+
+```
+
+**2. Layerwise:**
+
 ```bash
 
 python3 one_step_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -layer_name conv1 -results_path ./results -e_goal 0.01 -conf 0.99 -p 0.5 -seed 0
@@ -111,6 +121,17 @@ python3 one_step_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weigh
 ### Iterative SFI
 
 To run the proposed **Iterative SFI** campaign, use the `iterative_fi.py` script. The setup is almost identical to **One-Step SFI**, with the addition of a starting error (`-e_start`) and an initial proportion estimate (`-p0`, which replaces the argument `-p`):
+
+
+**1. Networkwise:**
+
+```bash
+
+python3 iterative_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0
+
+```
+
+**2. Layerwise:**
 
 ```bash
 
