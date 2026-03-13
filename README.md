@@ -95,18 +95,18 @@ python3 one_step_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weigh
 
 ```
 
-| Flag | Description | Example |
+| Argument | Description | Example |
 | :--- | :--- | :--- |
-| `-dataset` | Name of the dataset. See [Supported Datasets & Networks](#supported-datasets--networks). | mnist |
-| `-dataset_path` | Path to the dataset root directory. | ./data |
-| `-net` | Network architecture to load. See [Supported Datasets & Networks](#supported-datasets--networks). | mnist_cnn |
-| `-weights_path` | Path to the pretrained model weights file. | ./networks/weights/best_mnist_cnn.pt |
-| `-layer_name` | **[Optional]** Target layer name. If omitted, the injection is performed on the entire network. See [Networkwise vs. Layerwise Injection](#networkwise-vs-layerwise-injection). | conv1 |
-| `-results_path` | Directory where results will be saved. | ./results |
-| `-e_goal` | Target error for the estimation for the SFI procedure. | 0.01 |
-| `-conf` | Confidence level required for the estimation. | 0.99 |
-| `-p` | Probability parameter used during the sampling process.| 0.5 |
-| `-seed` | Random seed for reproducibility. | 0 |
+| `-dataset` | **Dataset Name**<br>See [Supported Datasets & Networks](#supported-datasets--networks) | `mnist` |
+| `-net` | **Network Architecture**<br>Architecture to be loaded | `mnist_cnn` |
+| `-layer_name` | <kbd>Optional</kbd> **Target Layer**<br>If omitted, injections are performed on the entire network.*<br>See [Networkwise vs. Layerwise Injection](#networkwise-vs-layerwise-injection)  | `conv1` |
+| `-dataset_path` | **Dataset Root**<br>Path to the dataset directory | `./data` |
+| `-weights_path` | **Model Weights**<br>Path to the pretrained `.pt` file | `./weights/best.pt` |
+| `-results_path` | **Output Directory**<br>Where results will be saved | `./results` |
+| `-e_goal` | **Target Error**<br>Estimation goal for SFI procedure | `0.01` |
+| `-conf` | **Confidence Level**<br>Required level for estimation | `0.99` |
+| `-p` | **Sampling Probability**<br>Parameter for the sampling process | `0.5` |
+| `-seed` | **Random Seed**<br>For reproducibility | `0` |
 
 ### Iterative SFI
 
