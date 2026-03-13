@@ -1,6 +1,6 @@
 # Fault Injection Tool for the Reliability Assessment of Deep Learning Algorithms
 
-This is the code repository for the paper **An Effective Iterative Statistical Fault Injection Methodology for Deep Neural Networks**, published on IEEE Transactions on Computers ([project page](https://github.com/cad-polito-it/IterativeFI), [ieee](https://ieeexplore.ieee.org/document/10985784)).
+This is the code repository for the paper **An Effective Iterative Statistical Fault Injection Methodology for Deep Neural Networks**, published on IEEE Transactions on Computers ([project page](https://github.com/cad-polito-it/IterativeSFI), [ieee](https://ieeexplore.ieee.org/document/10985784)).
 
 
 ## Overview
@@ -9,42 +9,85 @@ This is the code repository for the paper **An Effective Iterative Statistical F
 ## Projects structure
 
 This project is structured as follows:
-- `requirements.txt`: Packages to install in a virtual environment to run the application
-- `iterative_fi.py`: It performs the Iterative statistical FI campaign, saving relevant statistics over iterations
-- `one_step_fi.py`: It performs the One Step statistical FI campaign, saving relevant statistics of the campaign
-- `datasets/`: Contains the dataloaders getter function 
-- `injector/`: Contains the fault injector for FI campaigns on a single bit of the model parameters
-- `networks/`: Contains the networks getter function 
-- `results/`: Contains results of the FI campaigns
-- `test/`: Contains example scripts for testing the FI campaigns
-- `utils/`: Contains utility functions and helper modules for faults generation and sampling
 
+- `requirements.txt`: Python dependencies required to run the framework
+- `iterative_fi.py`: Main script for the **Iterative** statistical FI campaign, which saves relevant statistics over iterations
+- `one_step_fi.py`: Main script for the **One-Step** statistical FI campaign, which saves relevant statistics of the campaign
+- `datasets/`: Contains the dataloaders and functions to fetch the supported datasets
+- `injector/`: Contains the core logic for fault injection campaigns on single bits of the model's parameters
+- `networks/`: Contains the network definitions, pretrained weights, and getter functions
+- `results/`: Default directory where the FI campaign logs and results are saved
+- `test/`: Example scripts to test FI campaigns on GoogLeNet trained on CIFAR10
+- `utils/`: Helper modules for fault generation, sampling, and utility scripts (e.g., layer name extraction for the LayerWise FI campaign)
+
+---
 
 # Setup
 
 To get started, first clone the repository from GitHub:
 
-`git clone https://github.com/cad-polito-it/IterativeSFI.git`
+```bash
+git clone https://github.com/cad-polito-it/IterativeSFI.git
+```
 
 ## Creating a Python Environment
 It is recommended to create a virtual environment to manage your dependencies. You can do this using venv:
 
-`python3 -m venv environment_name`
-
-`source environment_name/bin/activate`
+```bash
+python3 -m venv environment_name
+source environment_name/bin/activate
+```
 
 ## Installing Dependencies
-Once your virtual environment is activated, install the required packages listed in requirements.txt:
 
-`pip install -r requirements.txt`
+Once your virtual environment is activated, install the required packages listed in `requirements.txt`:
+
+```bash
+pip install -r requirements.txt
+```
+---
 
 # Usage
 
-The `test` folder contains some sample scripts you can run to test the iterative or one-step approach on CNNs and MLPs. Alternatively, you can run the individual scripts in the main folder using the appropriate parameters.
+The framework provides two main execution modes for conducting statistical fault injection (SFI) campaigns:
 
-## One step SFI
+* **One-Step SFI** (`one_step_fi.py`): Executes a traditional fault injection campaign with a single-pass statistical evaluation.
+* **Iterative SFI** (`iterative_fi.py`): Executes the proposed iterative methodology, progressively refining the estimation and sampling size until the target error (`e_goal`) is reached.
 
-To run the **One step SFI** run the following command:
+You can run these Python scripts directly from the root directory using the command-line arguments detailed in the sections below.
+
+> **Quick Start:** If you want to see the tool in action immediately, the `test/` folder contains ready-to-use sample bash scripts to evaluate the iterative and one-step approaches on GoogLeNet with an error of 1%, 0.1% and 0.01% and 99% of confidence.
+
+## Supported Datasets & Networks
+To run an injection campaign, you must specify which dataset and network architecture you want to evaluate. Below are the currently supported options (use the exact names in the **Argument** columns when launching scripts):
+
+| Dataset | Argument (`-dataset`) | Supported Networks | Argument (`-net`) |
+| :--- | :--- | :--- | :--- |
+| **MNIST** | `mnist` | Custom CNN and MLP | `mnist_cnn`, `mnist_mlp` |
+| **CIFAR-10** | `cifar10` | GoogLeNet | `googlenet` |
+| **Banknote** | `banknote` | Custom MLP | `banknote_mlp` |
+
+## Networkwise vs. Layerwise Injection
+
+Before running a campaign, it's important to understand how to target specific parts of your network using the optional `-layer_name` argument:
+
+* **Networkwise Injection**: To inject faults across the entire network randomly, you must not set `-layer_name` parameter.
+
+* **Layerwise Injection**: To target a specific layer, pass its exact name (e.g., `-layer_name conv1`).
+
+**How do I know the layer names?** If you are unsure of the internal layer names of a specific network, you can extract them using our utility script:
+
+```bash
+python utils/extract_layers.py -weights_path ./networks/weights/best_mnist_cnn.pt
+```
+
+## Running Campaigns
+
+
+
+### One step SFI
+
+To run the **One step SFI** run the following command using the proper arguments:
 
 ```bash
 
@@ -52,21 +95,41 @@ python one_step_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weight
 
 ```
 
-where:
+| Flag | Description | Example |
+| :--- | :--- | :--- |
+| `-dataset` | Name of the dataset. See [Supported Datasets & Networks](#supported-datasets--networks). | mnist |
+| `-dataset_path` | Path to the dataset root directory. | ./data |
+| `-net` | Network architecture to load. See [Supported Datasets & Networks](#supported-datasets--networks). | mnist_cnn |
+| `-weights_path` | Path to the pretrained model weights file. | ./networks/weights/best_mnist_cnn.pt |
+| `-layer_name` | **[Optional]** Target layer name. If omitted, the injection is performed on the entire network. See [Networkwise vs. Layerwise Injection](#networkwise-vs-layerwise-injection). | conv1 |
+| `-results_path` | Directory where results will be saved. | ./results |
+| `-e_goal` | Target error for the estimation for the SFI procedure. | 0.01 |
+| `-conf` | Confidence level required for the estimation. | 0.99 |
+| `-p` | Probability parameter used during the sampling process.| 0.5 |
+| `-seed` | Random seed for reproducibility. | 0 |
 
-- `-dataset`: name of the dataset to use (e.g., `mnist`)
-- `-dataset_path`: path to the dataset root directory
-- `-net`: network architecture to load
-- `-weights_path`: path to the pretrained model weights file
-- `-layer_name`: name of the target layer where the fault injection analysis will be applied (use `None` to apply it to the full network)
-- `-results_path`: directory where results will be saved
-- `-e_goal`: target error threshold for the SFI procedure
-- `-conf`: confidence level required for the estimation
-- `-p`: probability parameter used during the sampling process
-- `-seed`: random seed for reproducibility
+### Iterative SFI
+
+To run the proposed **Iterative SFI** campaign, use the `iterative_fi.py` script. The setup is almost identical to **One-Step SFI**, with the addition of a starting error (`-e_start`) and an initial proportion estimate (`-p0`, which replaces the argument `-p`):
+
+```bash
+
+python iterative_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -layer_name conv1 -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0
+
+```
+
+(Refer to the [One-Step](#one-step-sfi) table for common arguments).
+
+* `-e_start`: Initial estimation error used to bootstrap the iterative procedure (e.g., 0.05).
+
+* `-p0`: Initial proportion estimate used for sample size computation (e.g., 0.5).
 
 
-After execution, the expected output contains a statistical summary of the One Step SFI experiment. The output is organized as following:
+## Output Understanding
+
+After execution, the expected output contains a statistical summary of the SFI experiment. The output is organized as following:
+
+### Statistical Estimation
 
 ```txt
 [PROP/wald] K=1  FRcrit_avg=0.00275632  conf=0.99  n=16590
@@ -107,6 +170,7 @@ injections_used=16590  pilot=16590
 - `injections_used` is the number of injections effectively used for estimation.
 - `pilot` corresponds to the number injections effectively used.
 
+### Distributional Shifts
 
 ```txt
 baseline_pred_dist=[0.098, 0.114, 0.1037, 0.1014, 0.0988, 0.0897, 0.0952, 0.1026, 0.0969, 0.0997]
@@ -129,13 +193,19 @@ The following metrics quantify distributional shifts:
 - `flip_asym`: asymmetry in class flips.
 
 
+### Sequential Error Monitoring
+
 ```txt
 [E_seq] n, E_wald
 16590,0.00104855
 
 [E_final] E_wald=0.00104855
 ```
-These lines report the evolution and final value of the Wald estimation error during the sampling process.
+Tracks the evolution of the Wald estimation error. 
+
+**Note:** In Iterative SFI, you will probably see multiple lines, showing how the error progressively decreases until it reaches your `e_goal`.
+
+### Vulnerability Analysis (Worst-case Injections)
 
 ```txt
 Top-100 worst injections
@@ -155,53 +225,8 @@ For each injection, the output reports:
 
 These entries highlight the most sensitive locations in the network.
 
-## Iterative SFI
 
-To run the **Iterative SFI** run the following command:
-
-```bash
-
-python iterative_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weights_path ./networks/weights/best_mnist_cnn.pt -layer_name conv1 -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0
-
-```
-
-where:
-
-- `-dataset`: name of the dataset to use (e.g., `mnist`)
-- `-dataset_path`: path to the dataset directory
-- `-net`: network architecture to load
-- `-weights_path`: path to the pretrained model weights file
-- `-layer_name`: name of the target layer where the fault injection analysis will be applied (use `None` to apply it to the full network)
-- `-results_path`: directory where results will be saved
-- `-e_start`: initial estimation error used to bootstrap the iterative procedure
-- `-e_goal`: target estimation error to be reached before stopping
-- `-conf`: required confidence level for the statistical estimation
-- `-p0`: initial proportion estimate used for sample size computation
-- `-seed`: random seed for reproducibility
-
-The output structure and reported metrics are the same as described in the **One Step SFI** section, including proportion estimation, confidence intervals, distributional analysis, sequential error monitoring, and worst-case injection reporting. The only difference is in the `[E_seq]` section, where multiple lines may appear, each corresponding to a different iteration of the procedure and showing how the estimation error evolves progressively until the target `e_goal` is reached.
-
-```txt
-  [PROP/wald] K=1  FRcrit_avg=0.00205301  conf=0.99  steps=1  n=664
-  half_norm=0.00452492  e_goal=0.01000000  FPC=off  DESIGN=WR  N_pop=54420480
-  EP_control=wald  E_wald_final=0.00452492
-  Wald_CI(99%):   [0.00000000, 0.00657794]   half=0.00452492   se=0.00175657   FPC=off
-  SampleStdDev_FRcrit_across_injections: s=0.02900720 (n=664)
-  injections_used=664  pilot=664  budget_cap=None
-  baseline_pred_dist=[0.098, 0.114, 0.1037, 0.1014, 0.0988, 0.0897, 0.0952, 0.1026, 0.0969, 0.0997]
-  global_summary_over_injections: fault_pred_dist = [0.0978539156626506, 0.1149875, 0.10420798192771084, 0.10122756024096385, 0.09854894578313253, 0.08949683734939759, 0.09499472891566266, 0.10265376506024096, 0.09661234939759036, 0.09941641566265061] Δmax = 0.001 KL = 0.000 TV = 0.002 H_baseline = 2.301 H_global = 2.301 ΔH = 0.000 BER = 0.0021 per_class = [0.0014906565035652816, 0.0012352039737898964, 0.00156702025072324, 0.001702074570471234, 0.002541034583678845, 0.0022649124927804866, 0.002159372785258682, 0.001947849879048357, 0.002968530468623721, 0.0028458870587666613] agree = 0.998 flip_asym = 0.836
-
-  [E_seq] n, E_wald
-  664,0.00452492
-
-  [E_final] E_wald=0.00452492
-
-  Top-100 worst injections (proposed iter EP)
-    1) Inj      1 | FRcrit=0.562400 | maj=1@0.68 Δmax=0.562 KL=0.930 | fc1 [114, 461] bit 30
-    2) Inj     94 | FRcrit=0.430200 | maj=2@0.53 Δmax=0.430 KL=0.600 | fc1 [186, 5931] bit 30
-    3) Inj    227 | FRcrit=0.186800 | maj=1@0.30 Δmax=0.187 KL=0.140 | fc1 [105, 936] bit 30
-  ...
-```
+**Note**: While the output structure is identical for both modes, the **Iterative SFI** could display multiple entries in the [E_seq] section. Each entry represents a refinement step where the tool dynamically recalculates the required sample size; this allows you to observe the estimation error evolve and decrease progressively until the e_goal is satisfied. In contrast, the **One-Step SFI** will report only the final statistical snapshot of the single injection campaign.
 
 # Acknowledgments
 
