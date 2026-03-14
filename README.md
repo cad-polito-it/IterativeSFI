@@ -225,7 +225,7 @@ The following metrics quantify distributional shifts:
 Tracks the evolution of the Wald estimation error.
 
 
-> **Note**: While the output structure is identical for iterative and one step modes, the **Iterative SFI** could display multiple entries in this section. Each entry represents a refinement step where the tool dynamically recalculates the required sample size; this allows you to observe the estimation error evolve and decrease progressively until the e_goal is satisfied. In contrast, the **One-Step SFI** will report only the final statistical snapshot of the single injection campaign.
+> **Note**: While the output structure is identical for iterative and one step modes, the **Iterative SFI** could display multiple entries in the [E_seq] section. Each entry represents a refinement step where the tool dynamically recalculates the required sample size; this allows you to observe the estimation error evolve and decrease progressively until the e_goal is satisfied. In contrast, the **One-Step SFI** will report only the final statistical snapshot of the single injection campaign.
 
 ### Vulnerability Analysis (Worst-case Injections)
 
