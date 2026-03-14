@@ -22,14 +22,24 @@ def load_state_dict(weights_path):
 
 
 def get_layer_names(state_dict):
-    layer_names = set()
+    layer_names = []
+    bn_params = ("running_mean", "running_var", "num_batches_tracked")
+
+    bn_layers = set()
+    for key in state_dict.keys():
+        if any(p in key for p in bn_params):
+            bn_layers.add(key.rsplit(".", 1)[0])
 
     for key in state_dict.keys():
-        # rimuove .weight / .bias / ecc.
         layer_name = key.rsplit(".", 1)[0]
-        layer_names.add(layer_name)
+        
+        if layer_name not in bn_layers and layer_name not in layer_names:
+            if "bn" in layer_name.lower(): 
+                continue
+                
+            layer_names.append(layer_name)
 
-    return sorted(layer_names)
+    return layer_names
 
 
 def main(args):
