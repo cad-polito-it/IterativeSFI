@@ -2,7 +2,7 @@
 
 WEIGHTS_PATH="./networks/weights/GoogLeNet.pt"
 
-mapfile -t LAYER_NAMES < <(python3 ./utils/extract_layers.py -weights_path $WEIGHTS_PATH) | grep -v 'bn$'
+mapfile -t LAYER_NAMES < <(python3 ./utils/extract_layers.py -weights_path "$WEIGHTS_PATH" | grep -v 'bn$')
 
 for i in 0.01 0.001 0.0001
 do
