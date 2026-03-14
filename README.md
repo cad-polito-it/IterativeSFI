@@ -222,9 +222,10 @@ The following metrics quantify distributional shifts:
 
 [E_final] E_wald=0.00104855
 ```
-Tracks the evolution of the Wald estimation error. 
+Tracks the evolution of the Wald estimation error.
 
-**Note:** In Iterative SFI, you will probably see multiple lines, showing how the error progressively decreases until it reaches your `e_goal`.
+
+> **Note**: While the output structure is identical for iterative and one step modes, the **Iterative SFI** could display multiple entries in this section. Each entry represents a refinement step where the tool dynamically recalculates the required sample size; this allows you to observe the estimation error evolve and decrease progressively until the e_goal is satisfied. In contrast, the **One-Step SFI** will report only the final statistical snapshot of the single injection campaign.
 
 ### Vulnerability Analysis (Worst-case Injections)
 
@@ -245,9 +246,6 @@ For each injection, the output reports:
 - Target layer, tensor coordinates, and flipped bit.
 
 These entries highlight the most sensitive locations in the network.
-
-
-**Note**: While the output structure is identical for both modes, the **Iterative SFI** could display multiple entries in the [E_seq] section. Each entry represents a refinement step where the tool dynamically recalculates the required sample size; this allows you to observe the estimation error evolve and decrease progressively until the e_goal is satisfied. In contrast, the **One-Step SFI** will report only the final statistical snapshot of the single injection campaign.
 
 # Acknowledgments
 
