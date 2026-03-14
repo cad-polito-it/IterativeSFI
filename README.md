@@ -112,10 +112,10 @@ python3 one_step_fi.py -dataset mnist -dataset_path ./data -net mnist_cnn -weigh
 | `-layer_name` | <kbd>Optional</kbd> **Target Layer**<br>If omitted, injections are performed on the entire network.*<br>See [Networkwise vs. Layerwise Injection](#networkwise-vs-layerwise-injection)  | `conv1` |
 | `-dataset_path` | **Dataset Root**<br>Path to the dataset directory | `./data` |
 | `-weights_path` | **Model Weights**<br>Path to the pretrained `.pt` file | `./weights/best_mnist_cnn.pt` |
-| `-results_path` | **Output Directory**<br>Where results will be saved | `./results` |
-| `-e_goal` | **Target Error**<br>Estimation goal for SFI procedure | `0.01` |
-| `-conf` | **Confidence Level**<br>Required level for estimation | `0.99` |
-| `-p` | **Sampling Probability**<br>Parameter for the sampling process | `0.5` |
+| `-results_path` | **Output Directory**<br>where results will be saved | `./results` |
+| `-e_goal` | **Target Error**<br>on estimation for SFI procedure (`1% -> 0.01`) | `0.01` |
+| `-conf` | **Confidence Level**<br>required for estimation | `0.99` |
+| `-p` | **Sampling Probability**<br>parameter for the sampling process | `0.5` |
 | `-seed` | **Random Seed**<br>For reproducibility | `0` |
 
 ### Iterative SFI
