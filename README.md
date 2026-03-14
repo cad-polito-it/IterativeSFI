@@ -56,7 +56,7 @@ The framework provides two main execution modes for conducting statistical fault
 
 You can run these Python scripts directly from the root directory using the command-line arguments detailed in the sections below.
 
-> **Quick Start:** If you want to see the tool in action immediately, the `test/` folder contains ready-to-use sample bash scripts to evaluate the iterative and one-step approaches on GoogLeNet with an error of 1%, 0.1% and 0.01% and 99% of confidence.
+> **Quick Start:** If you want to see the tool in action immediately, the `test/` folder contains ready-to-use sample bash scripts to evaluate the iterative and one-step approaches on GoogLeNet with an error of 1%, 0.1% and 0.01% and 99% of confidence. You can run it from the `IterativeSFI/` directory with the following command: `bash ./test/test.sh`
 
 ## Supported Datasets & Networks
 To run an injection campaign, you must specify which dataset and network architecture you want to evaluate. Below are the currently supported options (use the exact names in the **Argument** columns when launching scripts):
