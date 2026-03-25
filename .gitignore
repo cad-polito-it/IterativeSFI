@@ -217,3 +217,4 @@ one_step_fi_parallel.py
 /data
 *venv/
 /networks/weights/Vgg11_bn.pt
+/worker_*.sh
