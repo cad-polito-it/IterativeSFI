@@ -47,11 +47,11 @@ def main(args):
     weights_path = args.weights_path
     
     if dataset_name=="cifar10":
-        train_loader, val_loader, test_loader = get_dataloaders(dataset_name, root=data_root, train_batch_size=128, eval_batch_size=128)
+        train_loader, test_loader, _ = get_dataloaders(dataset_name, root=data_root, train_batch_size=128, eval_batch_size=128)
     elif dataset_name=="banknote":
-        train_loader, val_loader, test_loader = get_dataloaders(dataset_name)
+        train_loader, _, test_loader = get_dataloaders(dataset_name)
     elif dataset_name=='mnist':
-        train_loader, val_loader, test_loader = get_dataloaders(dataset_name, root=data_root)
+        train_loader, _, test_loader = get_dataloaders(dataset_name, root=data_root)
     
     model = get_network(network_name, load_path=weights_path, train_loader=train_loader, test_loader=test_loader)
     model.to(device)

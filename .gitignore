@@ -215,3 +215,4 @@ results/
 results_parallel/
 one_step_fi_parallel.py
 /data
+*venv/
