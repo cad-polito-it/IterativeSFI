@@ -58,11 +58,24 @@ def main(args):
     model.eval()
     
     clean_by_batch = []
+    targets_by_batch = []
+    
     with torch.inference_mode():
-        for xb, _ in test_loader:
+        for xb, yb in test_loader:
             xb = xb.to(device)
-            logits = model(xb)
+            logits = model(xb)            
             clean_by_batch.append(torch.argmax(logits, dim=1).cpu())
+            targets_by_batch.append(yb.cpu())
+
+    clean_flat = torch.cat(clean_by_batch, dim=0) if len(clean_by_batch) else torch.tensor([])
+    targets_flat = torch.cat(targets_by_batch, dim=0) if len(targets_by_batch) else torch.tensor([])
+
+    if len(targets_flat) > 0:
+        print(f"Number of test samples: {len(targets_flat)}")
+        correct = (clean_flat == targets_flat).sum().item()
+        accuracy = correct / len(targets_flat)
+        print(f"Accuracy: {accuracy:.4f} ({accuracy * 100:.2f}%)")
+
 
     clean_flat = torch.cat(clean_by_batch, dim=0) if len(clean_by_batch) else torch.tensor([], dtype=torch.long)
     golden_preds = clean_flat
