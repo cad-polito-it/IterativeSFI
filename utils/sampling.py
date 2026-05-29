@@ -73,8 +73,10 @@ def _next_wor_fault(fault_sites, k1_order, k1_ptr):
     k1_ptr += 1
     return fault_sites[idx], k1_ptr
 
-def simple_random_sampling(pool, total, seed=None, max_yield=None):
+def simple_random_sampling(pool, total, seed=None, max_yield=None, rnd=None):
     rnd = random.Random(seed)
+    # if rnd is None:
+    #     rnd = random.Random(seed)
     n = total
     if n == 0:
         return

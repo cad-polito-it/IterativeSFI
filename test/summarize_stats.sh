@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # PREFIX="one_step_net_vgg11_data_cifar10_egoal_0.001"
-PREFIX="iterative_fi_net_vgg11_data_cifar10_estart_0.05_egoal_0.001"
+PREFIX="iterative_fi_net_vgg11_data_cifar10_estart_0.05_egoal_0.0001"
 RESULTS_DIR="./results"
 WEIGHTS_PATH="/home/l.fezza/IterativeSFI/networks/weights/Vgg11_bn.pt"
 
