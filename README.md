@@ -257,6 +257,6 @@ This study was carried out within the FAIR - Future Artificial Intelligence Rese
 
 # Main Contributors
 
-- Annachiara Ruospo (annachiara.ruospo@polito.it)
 - Lorenzo Fezza (lorenzo.fezza@polito.it)
 - Federica Terramagra (federica.terramagra@polito.it)
+- Annachiara Ruospo (annachiara.ruospo@polito.it)
