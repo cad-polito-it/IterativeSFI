@@ -7,7 +7,7 @@ from networks import get_network
 from injector import WeightFaultInjector, WeightFault, _evaluate_faulty_model
 from utils import _z_from_conf, fpc_factor, halfwidth_normal_fpc, \
     _initial_n_infinite, plan_n_with_fpc, ep_next_error, wald_ci, \
-        _next_wor_fault, simple_random_sampling, decide_sampling_policy, \
+        _next_wor_faults, simple_random_sampling, decide_sampling_policy, \
             _sci_format_comb, FaultIndexer, _unpack_half
 import numpy as np
 from tqdm import tqdm
@@ -26,6 +26,10 @@ parser.add_argument("-net", type=str, help="network", default=None)
 parser.add_argument("-weights_path", help="weights_path", default="./networks/weights")
 parser.add_argument("-layer_name", type=str, help="layer for layerwise", default=None)
 parser.add_argument("-results_path", help="results_path", default="./results/")
+# parser.add_argument("-checkpoints_path", help="checkpoints_path", default="./checkpoints/")
+
+parser.add_argument("-k", type=int, help="Number of faults to inject together", default=1)
+
 parser.add_argument("-e_goal", type=float, help="epsilon goal", default = 0.01)
 parser.add_argument("-conf", type=float, help="confidence", default = 0.99)
 parser.add_argument("-p", type=float, help="p", default = 0.5)
@@ -46,23 +50,42 @@ def main(args):
     network_name = args.net
     weights_path = args.weights_path
     
-    if dataset_name=="cifar10":
-        train_loader, test_loader, _ = get_dataloaders(dataset_name, root=data_root, train_batch_size=128, eval_batch_size=128)
+    if dataset_name=="cifar10" or dataset_name=="gtsrb":
+        if network_name != "vit_cifar10":
+            train_loader, _, test_loader = get_dataloaders(dataset_name, root=data_root, train_batch_size=128, eval_batch_size=128)
+        else:
+            train_loader, _, test_loader = get_dataloaders(dataset_name, root=data_root, vit=True)
     elif dataset_name=="banknote":
         train_loader, _, test_loader = get_dataloaders(dataset_name)
     elif dataset_name=='mnist':
         train_loader, _, test_loader = get_dataloaders(dataset_name, root=data_root)
     
-    model = get_network(network_name, load_path=weights_path, train_loader=train_loader, test_loader=test_loader)
+    if network_name != "vit_cifar10":
+        model = get_network(network_name, load_path=weights_path, train_loader=train_loader, test_loader=test_loader)
+    else:
+        model = get_network(network_name)
+        
     model.to(device)
     model.eval()
     
     clean_by_batch = []
+    targets_by_batch = []
+    
     with torch.inference_mode():
-        for xb, _ in test_loader:
+        for xb, yb in test_loader:
             xb = xb.to(device)
-            logits = model(xb)
+            logits = model(xb)            
             clean_by_batch.append(torch.argmax(logits, dim=1).cpu())
+            targets_by_batch.append(yb.cpu())
+
+    clean_flat = torch.cat(clean_by_batch, dim=0) if len(clean_by_batch) else torch.tensor([])
+    targets_flat = torch.cat(targets_by_batch, dim=0) if len(targets_by_batch) else torch.tensor([])
+
+    if len(targets_flat) > 0:
+        print(f"Number of test samples: {len(targets_flat)}")
+        correct = (clean_flat == targets_flat).sum().item()
+        accuracy = correct / len(targets_flat)
+        print(f"Accuracy: {accuracy:.4f} ({accuracy * 100:.2f}%)")
 
     clean_flat = torch.cat(clean_by_batch, dim=0) if len(clean_by_batch) else torch.tensor([], dtype=torch.long)
     golden_preds = clean_flat
@@ -85,9 +108,6 @@ def main(args):
     
     layer_name = args.layer_name
     layerwise_name = f'_layer_{layer_name}'
-    nome_file = f"one_step_net_{network_name}_data_{dataset_name}_egoal_{e_goal}{'' if layer_name==None else layerwise_name}.txt"
-    os.makedirs(args.results_path, exist_ok=True)
-    output_file = os.path.join(args.results_path, nome_file)    
     
     indexer = FaultIndexer(model, layer_name=layer_name)
     fault_sites = indexer
@@ -95,11 +115,17 @@ def main(args):
     if num_faults == 0:
         raise RuntimeError("Empty fault list: cannot proceed.")
     
-    K = 1
+    K = args.k
     BER = K/num_faults
     print(f"BER: {BER}")
     print(f"K: {K}")
     print(f"Tot Bits: {num_faults}")
+    
+    nome_file = f"one_step_fi_k_{K}_net_{network_name}_data_{dataset_name}_egoal_{e_goal}_conf_{conf}{'' if layer_name==None else layerwise_name}.txt"
+    os.makedirs(args.results_path, exist_ok=True)
+    output_file = os.path.join(args.results_path, nome_file)
+    
+    # ckpt_file = os.path.join(args.checkpoints_path, nome_file.replace('.txt', '.pt'))    
     
     total_possible, use_fpc_auto, _, n_inf, n_fpc, ratio = \
         decide_sampling_policy(num_faults, K, e_goal, conf, p, exhaustive_cap)
@@ -111,7 +137,7 @@ def main(args):
     ep_control = "wald"
     print(
         f"[INFO] STATISTICAL (PROPOSED): C({num_faults},{K})≈{comb_str}. "
-        f"Launching iterative EP (ctrl={ep_control}){' + FPC' if use_fpc_auto else ''} [{design}]."
+        f"Launching One-Step (ctrl={ep_control}){' + FPC' if use_fpc_auto else ''} [{design}]."
     )
     
     # Injector & basic checks
@@ -147,6 +173,9 @@ def main(args):
         k1_order = list(range(num_faults))
         rng.shuffle(k1_order)
         
+    # WOR K>1: set dei combo già visti (chiavi canoniche ordinate)
+    seen = set() if (use_wor and K > 1) else None
+        
     pilot = plan_n_with_fpc(
             p_hat=p, e_target=e_goal, conf=conf,
             N_pop=(N_pop if use_fpc else None)
@@ -154,15 +183,17 @@ def main(args):
     
     # Generators WR when FPC=OFF
     if not use_wor:
-        gen = simple_random_sampling(fault_sites, num_faults, seed=seed,   max_yield=pilot)
-        gen_more = simple_random_sampling(fault_sites, num_faults, seed=seed+1, max_yield=None)
+        gen = simple_random_sampling(fault_sites, K, rng, seed=seed,   max_yield=pilot)
+        gen_more = simple_random_sampling(fault_sites, K, seed=seed+1, max_yield=None)
     else:
         gen = None
         gen_more = None
         
     # Clamp pilot if using WOR and N_pop is defined
     if use_wor and N_pop:
-        pilot = min(pilot, len(fault_sites))
+        pilot = min(pilot, int(N_pop))
+        if K == 1:
+            pilot = min(pilot, len(fault_sites))
     
     # ------------------ PILOT ------------------
     sum_fr, n_inj, inj_id = 0.0, 0, 0
@@ -170,12 +201,13 @@ def main(args):
         pbar = tqdm(total=pilot, desc=f"[PROP] pilot K={K} (WOR)")
         injected = 0
         while injected < pilot:
-            fault_site, k1_ptr = _next_wor_fault(fault_sites, k1_order, k1_ptr)
-            if fault_site is None:
+            # ta = time.time()
+            selected_fs, k1_ptr = _next_wor_faults(fault_sites, k1_order, k1_ptr, K, seen, N_pop, rng)
+            if selected_fs is None:
                 break  # Entire population has been processed
             inj_id += 1
-            frcrit, fault, bias, fh, mbc, cbc, cm = _evaluate_faulty_model(
-                model, device, test_loader, clean_by_batch, injector, fault_site, inj_id, total_samples,
+            frcrit, faults, bias, fh, mbc, cbc, cm = _evaluate_faulty_model(
+                model, device, test_loader, clean_by_batch, injector, selected_fs, inj_id, total_samples,
                 baseline_hist, baseline_dist, num_classes
             )
             sum_fr += frcrit
@@ -196,16 +228,21 @@ def main(args):
             kls.append(bias["kl"])
 
             if len(top_heap) < 100:
-                heapq.heappush(top_heap, (frcrit, inj_id, fault, bias))
+                heapq.heappush(top_heap, (frcrit, inj_id, faults, bias))
             elif frcrit > top_heap[0][0]:
-                heapq.heapreplace(top_heap, (frcrit, inj_id, fault, bias))
+                heapq.heapreplace(top_heap, (frcrit, inj_id, faults, bias))
+
+            # tb = time.time()
+            # print(f"[PROP] pilot K={K} (WOR) | Inj {inj_id}/{pilot} | FRcrit={frcrit:.6f} | Time={tb-ta:.2f}s")
+            # exit(0)
 
     else:
         pbar = tqdm(gen, total=pilot, desc=f"[PROP] pilot K={K} (WR)")
-        for fault_site in pbar:
+        for selected_fs in pbar:
+            # ta = time.time()
             inj_id += 1
-            frcrit, fault, bias, fh, mbc, cbc, cm = _evaluate_faulty_model(
-                model, device, test_loader, clean_by_batch, injector, fault_site, inj_id, total_samples,
+            frcrit, faults, bias, fh, mbc, cbc, cm = _evaluate_faulty_model(
+                model, device, test_loader, clean_by_batch, injector, selected_fs, inj_id, total_samples,
                 baseline_hist, baseline_dist, num_classes
             )
             sum_fr += frcrit
@@ -224,19 +261,23 @@ def main(args):
             kls.append(bias["kl"])
 
             if len(top_heap) < 100:
-                heapq.heappush(top_heap, (frcrit, inj_id, fault, bias))
+                heapq.heappush(top_heap, (frcrit, inj_id, faults, bias))
             elif frcrit > top_heap[0][0]:
-                heapq.heapreplace(top_heap, (frcrit, inj_id, fault, bias))
+                heapq.heapreplace(top_heap, (frcrit, inj_id, faults, bias))
+            
+            # tb = time.time()
+            # print(f"[PROP] pilot K={K} (WR) | Inj {inj_id}/{pilot} | FRcrit={frcrit:.6f} | Time={tb-ta:.2f}s")
+            # exit(0)
     
     # Initial estimation
-    p_hat = (sum_fr / n_inj) if n_inj else 0.0
+    p_hat = ((np.float64(sum_fr)) / (np.float64(n_inj))) if n_inj else 0.0
     E_wald = halfwidth_normal_fpc(p_hat, n_inj, conf, (N_pop if use_fpc else None))
     E_seq = [(n_inj, E_wald)]
     print(f"[PROP] after pilot: p̂={p_hat:.6f}  E_wald={E_wald:.6f}  (ctrl={ep_control})")
 
     
     # ------------------ FINAL STATS & SAVE ------------------
-    avg_frcrit = (sum_fr / n_inj) if n_inj else 0.0
+    avg_frcrit = (np.float64(sum_fr) / (np.float64(n_inj))) if n_inj else 0.0
     half_norm = halfwidth_normal_fpc(avg_frcrit, n_inj, conf, (N_pop if use_fpc else None))
     w_low, w_high, w_half, w_se = wald_ci(avg_frcrit, n_inj, conf, (N_pop if use_fpc else None))
     sample_std = math.sqrt(m2_frcrit / (count_fr - 1)) if count_fr > 1 else 0.0
@@ -291,8 +332,9 @@ def main(args):
         f.write(f"\n[E_final] E_wald={E_seq[-1][1]:.8f}\n\n")
 
         f.write(f"Top-{min(100, len(top_sorted))} worst injections\n")
-        for rank, (frcrit, inj, fault, bias) in enumerate(top_sorted, 1):
-            desc = f"{fault.layer_name} {[int(tdx) for tdx in fault.tensor_index]} bit {fault.bit}"
+        for rank, (frcrit, inj, faults, bias) in enumerate(top_sorted, 1):
+            # desc = f"{fault.layer_name} {[int(tdx) for tdx in fault.tensor_index]} bit {fault.bit}"
+            desc = ", ".join(f"{ft.layer_name}[{ft.tensor_index}] bit {ft.bit}" for ft in faults)
             f.write(
                 f"{rank:3d}) Inj {inj:6d} | FRcrit={frcrit:.6f} | "
                 f"maj={bias['maj_cls']}@{bias['maj_share']:.2f} Δmax={bias['delta_max']:.3f} "

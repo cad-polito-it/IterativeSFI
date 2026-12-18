@@ -2,115 +2,196 @@ import struct
 import numpy as np
 import torch
 from .WeightFault import WeightFault
+from copy import deepcopy
+from collections import defaultdict
+
+DEBUG = False
 
 class WeightFaultInjector:
-
     def __init__(self, network):
-
         self.network = network
+        self.golden_state_dict = deepcopy(network.state_dict())
+        
+    def bitflip_all(self):
+        state_dict = self.network.state_dict()
 
-        self.layer_name = None
-        self.tensor_index = None
-        self.bit = None
+        for layer_name, weight_tensor in state_dict.items():
+            if not layer_name.endswith(".weight"):
+                continue
 
-        self.golden_value = None
+            int_weights = weight_tensor.view(torch.int32)
 
+            if DEBUG:
+                first_val_float = weight_tensor.flatten()[0].item()
+                first_val_int = int_weights.flatten()[0].item()
+                print(f"\n--- [DEBUG BITFLIP ALL] Layer: {layer_name} ---")
+                print(f"Prima   : Float = {first_val_float} | Int = {first_val_int}")
+                print(f"          Bin   = {first_val_int & 0xFFFFFFFF:032b}")
 
-    def __inject_fault(self, fault, value=None):
-        layer_name, tensor_index, bit = fault.layer_name, fault.tensor_index, fault.bit
-        self.layer_name = layer_name
-        self.tensor_index = tensor_index
-        self.bit = bit
-        self.golden_value = float(self.network.state_dict()[self.layer_name + ".weight"][self.tensor_index])
-
-        # If the value is not set, then we are doing a bit-flip
-        if value is None:
-            faulty_value = self.__float32_bit_flip()
+            int_weights.bitwise_not_()
+        
+            if DEBUG:
+                new_val_float = weight_tensor.flatten()[0].item()
+                new_val_int = int_weights.flatten()[0].item()
+                print(f"Dopo    : Float = {new_val_float:.6f} | Int = {new_val_int}")
+                print(f"          Bin   = {new_val_int & 0xFFFFFFFF:032b}")
+                print(f"Modificati {weight_tensor.numel()} pesi nel layer.")
+    
+    def __inject_faults(self, faults, values=None):
+        if values is not None and len(faults) != len(values):
+            raise ValueError("The number of faults and values must be the same")
+        
+        layer_faults = defaultdict(list)
+        if values is None:
+            for fault in faults:
+                layer_faults[fault.layer_name].append((fault, None))
         else:
-            faulty_value = self.__float32_stuck_at(value)
+            for fault, value in zip(faults, values):
+                layer_faults[fault.layer_name].append((fault, value))
 
-        self.faulty_value = faulty_value
+        state_dict = self.network.state_dict()
 
-        self.network.state_dict()[self.layer_name + ".weight"][self.tensor_index] = faulty_value
+        for layer_name, f_list in layer_faults.items():
+            # weight_key = f"{layer_name}.weight"
+            # if weight_key not in state_dict:
+            #     print(f"[WARNING] Livello {weight_key} non trovato nel state_dict.")
+            #     continue
 
-    def __float32_bit_flip(self):
+            # weight_tensor = state_dict[weight_key]
+            param_name = layer_name
+
+            if param_name not in state_dict:
+                print(f"[WARNING] Parametro {param_name} non trovato nel state_dict.")
+                continue
+
+            if param_name.endswith(".bias"):
+                raise ValueError(f"I bias non possono essere corrotti: {param_name}")
+
+            weight_tensor = state_dict[param_name]
+        
+            int_weights = weight_tensor.view(torch.int32)
+            xor_masks = defaultdict(int)
+            or_masks = defaultdict(int)
+            and_masks = defaultdict(lambda: -1)
+            
+            for fault, val in f_list:
+                mask = 1 << fault.bit 
+                
+                if val is None:
+                    xor_masks[fault.tensor_index] ^= mask
+                else:
+                    if val == 1:
+                        or_masks[fault.tensor_index] |= mask
+                    else:
+                        and_masks[fault.tensor_index] &= ~mask
+            
+            for idx, mask in xor_masks.items():
+                
+                if DEBUG:
+                    print(f"\n--- [DEBUG XOR] Layer: {layer_name} | Indice: {idx} ---")
+                    print(f"Maschera: {mask & 0xFFFFFFFF:032b}")
+                    print(f"Prima   : Float = {weight_tensor[idx].item()} | Int = {int_weights[idx].item()}")
+                    print(f"          Bin   = {int_weights[idx].item() & 0xFFFFFFFF:032b}")
+                
+                int_weights[idx] ^= mask
+                
+                if DEBUG:
+                    print(f"Dopo    : Float = {weight_tensor[idx].item():.6f} | Int = {int_weights[idx].item()}")
+                    print(f"          Bin   = {int_weights[idx].item() & 0xFFFFFFFF:032b}")
+            
+            for idx in set(or_masks.keys()).union(and_masks.keys()):
+                if DEBUG:
+                    print(f"\n--- [DEBUG AND/OR] Layer: {layer_name} | Indice: {idx} ---")
+                    print(f"Prima   : Float = {weight_tensor[idx].item()} | Int = {int_weights[idx].item()}")
+                    print(f"          Bin   = {int_weights[idx].item() & 0xFFFFFFFF:032b}")
+                
+                if idx in and_masks:
+                    int_weights[idx] &= and_masks[idx]
+                if idx in or_masks:
+                    int_weights[idx] |= or_masks[idx]
+                    
+                if DEBUG:
+                    print(f"Dopo    : Float = {weight_tensor[idx].item():.6f} | Int = {int_weights[idx].item()}")
+                    print(f"          Bin   = {int_weights[idx].item() & 0xFFFFFFFF:032b}")
+    
+
+    def verify_faults(self):
         """
-        Inject a bit-flip on a data represented as float32
-        :return: The value of the bit-flip on the golden value
+        Confronta lo stato attuale della rete con il golden_state_dict
+        per verificare quali pesi sono stati effettivamente modificati.
         """
-        float_list = []
-        a = struct.pack('!f', self.golden_value)
-        b = struct.pack('!I', int(2. ** self.bit))
-        for ba, bb in zip(a, b):
-            float_list.append(ba ^ bb)
-
-        faulted_value = struct.unpack('!f', bytes(float_list))[0]
-
-        return faulted_value
-
-    def __float32_stuck_at(self,
-                           value: int):
-        """
-        Inject a stuck-at fault on a data represented as float32
-        :param value: the value to use as stuck-at value
-        :return: The value of the bit-flip on the golden value
-        """
-        float_list = []
-        a = struct.pack('!f', self.golden_value)
-        b = struct.pack('!I', int(2. ** self.bit))
-        for ba, bb in zip(a, b):
-            if value == 1:
-                float_list.append(ba | bb)
-            else:
-                float_list.append(ba & (255 - bb))
-
-        faulted_value = struct.unpack('!f', bytes(float_list))[0]
-
-        return faulted_value
-
+        current_state = self.network.state_dict()
+        faults_found = 0
+        
+        print("\n=== VERIFICA INIEZIONE GUASTI ===")
+        for layer_name, golden_tensor in self.golden_state_dict.items():
+            if layer_name not in current_state:
+                continue
+                
+            current_tensor = current_state[layer_name]
+            
+            diff_mask = current_tensor != golden_tensor
+            num_diffs = diff_mask.sum().item()
+            
+            if num_diffs > 0:
+                faults_found += num_diffs
+                print(f"-> Layer '{layer_name}': trovati {num_diffs} pesi modificati.")
+                
+                indices = diff_mask.nonzero(as_tuple=False)
+                
+                for idx in indices:
+                    idx_tuple = tuple(idx.tolist())
+                    
+                    val_orig = golden_tensor[idx_tuple].item()
+                    val_corr = current_tensor[idx_tuple].item()
+                    
+                    print(f"   Indice {idx_tuple}:")
+                    print(f"     Originale = {val_orig}")
+                    print(f"     Corrotto  = {val_corr}")
+                    
+        if faults_found == 0:
+            print("Nessun guasto rilevato! I pesi sono identici al golden state.")
+        else:
+            print(f"Totale guasti verificati: {faults_found}")
+        print("=================================\n")
+    
     def restore_golden(self):
-        """
-        Restore the value of the faulted network weight to its golden value
-        """
-        if self.layer_name is None:
-            print('CRITICAL ERROR: impossible to restore the golden value before setting a fault')
-            quit()
+        self.network.load_state_dict(self.golden_state_dict)
 
-        self.network.state_dict()[self.layer_name + ".weight"][self.tensor_index] = self.golden_value
-
-    def inject_bit_flip(self,
-                        fault):
+    def inject_bit_flips(self, faults):
         """
-        Inject a bit-flip in the specified layer at the tensor_index position for the specified bit
-        :param layer_name: The name of the layer
-        :param tensor_index: The index of the weight to fault inside the tensor
-        :param bit: The bit where to inject the fault
+        Inietta una lista di bit-flips in modo vettorizzato.
         """
-        self.__inject_fault(fault)
-
-    def inject_stuck_at(self,
-                        fault,
-                        value: int):
+        self.__inject_faults(faults)
+            
+    def inject_stuck_ats(self, faults, values: list):
         """
-        Inject a stuck-at fault to the specified value in the specified layer at the tensor_index position for the
-        specified bit
-        :param layer_name: The name of the layer
-        :param tensor_index: The index of the weight to fault inside the tensor
-        :param bit: The bit where to inject the fault
-        :param value: The stuck-at value to set
+        Inietta una lista di stuck-at faults in modo vettorizzato.
         """
-        self.__inject_fault(fault,
-                            value=value)
+        self.__inject_faults(faults, values=values)
         
         
 
-def _evaluate_faulty_model(model, device, test_loader, clean_by_batch, injector, fault_site, inj_id,
-                    total_samples, baseline_hist, baseline_dist, num_classes):
-    ln, ti, bt = fault_site
-    fault = WeightFault(injection=inj_id, layer_name=ln, tensor_index=ti, bit=bt)
-     
+def _evaluate_faulty_model(model, device, test_loader, clean_by_batch, injector, selected_fault_sites, inj_id,
+                    total_samples, baseline_hist, baseline_dist, num_classes, flip_all=False):
+    if not flip_all:
+        faults = []
+        for selected_fs in selected_fault_sites:
+            # print(selected_fs)
+            ln, ti, bt = selected_fs
+            fault = WeightFault(injection=inj_id, layer_name=ln, tensor_index=ti, bit=bt)
+            faults.append(fault)
+        # print("---------------")
+
     try:
-        injector.inject_bit_flip(fault)
+        if not flip_all:
+            injector.inject_bit_flips(faults)
+        else:
+            injector.bitflip_all()   
+             
+        if DEBUG:
+            injector.verify_faults()
+            print("-------------------------------------------------------------")
         
         mismatches = 0
         fault_hist = np.zeros_like(baseline_hist, dtype=np.int64)
@@ -122,7 +203,10 @@ def _evaluate_faulty_model(model, device, test_loader, clean_by_batch, injector,
             for (batch_i, (xb, _)) in enumerate(test_loader):
                 xb = xb.to(device)
                 logits_f = model(xb)
-                pred_f = torch.argmax(logits_f, dim=1).cpu().numpy()
+                try:
+                    pred_f = torch.argmax(logits_f, dim=1).cpu().numpy()
+                except:
+                    pred_f = logits_f.logits.argmax(dim=-1).cpu().numpy()
                 np.add.at(fault_hist, pred_f, 1)
 
                 clean_pred = clean_by_batch[batch_i].numpy()
@@ -137,8 +221,9 @@ def _evaluate_faulty_model(model, device, test_loader, clean_by_batch, injector,
                     if msk.any():
                         mism_by_clean[c] += int((pred_f[msk] != c).sum())
 
-        frcrit = mismatches / float(total_samples)
-
+        # frcrit = mismatches / float(total_samples)
+        frcrit = np.float64(mismatches) / np.float64(total_samples)
+        
         fault_total = max(1, int(fault_hist.sum()))
         fault_dist = fault_hist / fault_total
         maj_cls = int(fault_hist.argmax()) if fault_hist.size > 0 else -1
@@ -166,5 +251,7 @@ def _evaluate_faulty_model(model, device, test_loader, clean_by_batch, injector,
 
     finally:
         injector.restore_golden()
+    if flip_all:
+        faults = None
+    return frcrit, faults, bias, fault_hist, mism_by_clean, cnt_by_clean, cm_cf
     
-    return frcrit, fault, bias, fault_hist, mism_by_clean, cnt_by_clean, cm_cf

@@ -211,8 +211,12 @@ test/net_name.sh
 test/test_parallel.sh
 test/test_to_remove.sh
 test/test_to_remove_bis.sh
-results/
+results_old/
+logs_old/
 results_parallel/
 one_step_fi_parallel.py
 /data
-*venv/
+/networks/weights/Vgg11_bn.pt
+/networks/weights/ResNet20_GTSRB.pt
+/networks/weights/Vgg11_bn_GTSRB.pt
+/trash

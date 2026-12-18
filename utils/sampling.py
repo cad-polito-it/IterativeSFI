@@ -16,7 +16,63 @@ def _unpack_half(h):
         return float(h)
     return float("nan")
 
-class FaultIndexer:
+# class FaultIndexer(Sequence):
+#     def __init__(self, model, bit_depth=32, layer_name=None):
+#         self.bit_depth = bit_depth
+#         self.layers = []
+#         self.cumulative = []
+#         self.layer_name = layer_name
+#         total = 0
+
+#         for name, module in model.named_modules():
+#             if isinstance(module, (torch.nn.Linear, torch.nn.Conv2d)):
+#                 if layer_name is not None and name != layer_name:
+#                     continue
+                
+#                 w = module.weight
+#                 num_weights = w.numel()
+#                 faults = num_weights * bit_depth
+
+#                 self.layers.append({
+#                     "name": name,
+#                     "shape": w.shape,
+#                     "num_weights": num_weights,
+#                     "start": total,
+#                     "end": total + faults
+#                 })
+
+#                 total += faults
+#                 self.cumulative.append(total)
+
+#         self.total_faults = total
+
+#     def __len__(self):
+#         return self.total_faults
+
+#     def __getitem__(self, index):
+#         if index >= self.total_faults:
+#             raise IndexError
+
+#         layer_idx = bisect.bisect_right(self.cumulative, index)
+#         layer = self.layers[layer_idx]
+
+#         local_index = index - layer["start"]
+
+#         weight_index = local_index // self.bit_depth
+#         bit = local_index % self.bit_depth
+
+#         idx = np.unravel_index(weight_index, layer["shape"])
+
+#         return (layer["name"], idx, bit)
+
+
+import bisect
+import numpy as np
+import torch
+from collections.abc import Sequence
+
+
+class FaultIndexer(Sequence):
     def __init__(self, model, bit_depth=32, layer_name=None):
         self.bit_depth = bit_depth
         self.layers = []
@@ -24,25 +80,33 @@ class FaultIndexer:
         self.layer_name = layer_name
         total = 0
 
-        for name, module in model.named_modules():
-            if isinstance(module, (torch.nn.Linear, torch.nn.Conv2d)):
-                if layer_name is not None and name != layer_name:
-                    continue
-                
-                w = module.weight
-                num_weights = w.numel()
-                faults = num_weights * bit_depth
+        for name, param in model.named_parameters():
+            # Escludi esclusivamente i bias
+            if name.endswith(".bias"):
+                continue
 
-                self.layers.append({
-                    "name": name,
-                    "shape": w.shape,
-                    "num_weights": num_weights,
-                    "start": total,
-                    "end": total + faults
-                })
+            if layer_name is not None and name != layer_name:
+                continue
 
-                total += faults
-                self.cumulative.append(total)
+            if param.element_size() * 8 != bit_depth:
+                raise ValueError(
+                    f"{name}: il parametro ha {param.element_size() * 8} bit, "
+                    f"ma bit_depth={bit_depth}."
+                )
+
+            num_weights = param.numel()
+            faults = num_weights * bit_depth
+
+            self.layers.append({
+                "name": name,
+                "shape": tuple(param.shape),
+                "num_weights": num_weights,
+                "start": total,
+                "end": total + faults,
+            })
+
+            total += faults
+            self.cumulative.append(total)
 
         self.total_faults = total
 
@@ -50,38 +114,69 @@ class FaultIndexer:
         return self.total_faults
 
     def __getitem__(self, index):
-        if index >= self.total_faults:
-            raise IndexError
+        if isinstance(index, slice):
+            return [
+                self[i]
+                for i in range(*index.indices(len(self)))
+            ]
+
+        if index < 0:
+            index += self.total_faults
+
+        if index < 0 or index >= self.total_faults:
+            raise IndexError("Fault index fuori intervallo")
 
         layer_idx = bisect.bisect_right(self.cumulative, index)
         layer = self.layers[layer_idx]
 
         local_index = index - layer["start"]
-
         weight_index = local_index // self.bit_depth
         bit = local_index % self.bit_depth
 
         idx = np.unravel_index(weight_index, layer["shape"])
 
-        return (layer["name"], idx, bit)
+        return layer["name"], tuple(idx), bit
 
-def _next_wor_fault(fault_sites, k1_order, k1_ptr):
+
+def _combo_key(combo):
+    return tuple(sorted(combo))
+
+def _next_wor_faults(fault_sites, k1_order, k1_ptr, k, seen, n_pop=None, rng=None):
     """Returns a fault site (WOR) or None if the entire population is processed."""
-    if k1_order is None or k1_ptr >= len(k1_order):
-        return None, k1_ptr
-    idx = k1_order[k1_ptr]
-    k1_ptr += 1
-    return fault_sites[idx], k1_ptr
+    # if k1_order is None or k1_ptr >= len(k1_order):
+    #     return None, k1_ptr
+    # idx = k1_order[k1_ptr]
+    # k1_ptr += 1
+    # return fault_sites[idx], k1_ptr
+    if k == 1:
+        if k1_order is None or k1_ptr >= len(k1_order):
+            return None
+        idx = k1_order[k1_ptr]
+        k1_ptr += 1
+        return [fault_sites[idx]],  k1_ptr
+    else:
+        if seen is not None and len(seen) >= int(n_pop):
+            return None,  k1_ptr
+        # genera combo casuali finché non trovi uno nuovo
+        while True:
+            combo = tuple(rng.sample(fault_sites, k))  # senza ripetizioni intra-combo
+            key = _combo_key(combo)
+            if key not in seen:
+                seen.add(key)
+                return combo,  k1_ptr
+            # con n << N_pop, collisioni rarissime
 
-def simple_random_sampling(pool, total, seed=None, max_yield=None):
-    rnd = random.Random(seed)
-    n = total
+def simple_random_sampling(pool, k, rnd=None, seed=None, max_yield=None):
+    if rnd is None:
+        rnd = random.Random(seed)
+    n = len(pool)
     if n == 0:
         return
+    k = min(k, n)
     produced = 0
     while max_yield is None or produced < max_yield:
-        i = rnd.randrange(n)
-        yield pool[i]
+        idxs = rnd.sample(range(n), k)
+        yield tuple(pool[i] for i in idxs)
         produced += 1
         
 def decide_sampling_policy(num_faults: int, K: int, e_goal: float, conf: float, p0: float = 0.5,
