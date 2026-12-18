@@ -85,7 +85,7 @@ class FaultIndexer(Sequence):
             if name.endswith(".bias"):
                 continue
 
-            if layer_name is not None and name != layer_name:
+            if layer_name is not None and name  != layer_name + ".weight":
                 continue
 
             if param.element_size() * 8 != bit_depth:

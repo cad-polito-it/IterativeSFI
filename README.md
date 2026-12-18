@@ -108,7 +108,7 @@ python3 one_step_fi.py -dataset cifar10 -dataset_path ./data -net googlenet -wei
 
 | Argument | Description | Example |
 | :--- | :--- | :--- |
-| `-dataset` | **Dataset Name**<br>See [Supported Datasets & Networks](#supported-datasets--networks) | `mnist` |
+| `-dataset` | **Dataset Name**<br>See [Supported Datasets & Networks](#supported-datasets-networks) | `cifar10` |
 | `-net` | **Network Architecture**<br>Architecture to be loaded | `cifar10` |
 | `-layer_name` | <kbd>Optional</kbd> **Target Layer**<br>If omitted, injections are performed on the entire network.*<br>See [Networkwise vs. Layerwise Injection](#networkwise-vs-layerwise-injection)  | `conv1.conv` |
 | `-dataset_path` | **Dataset Root**<br>Path to the dataset directory | `./data` |
@@ -129,7 +129,7 @@ To run the proposed **Iterative SMFI** campaign, use the `iterative_fi.py` scrip
 
 ```bash
 
-python3 iterative_fi.py -dataset mnist -dataset_path ./data --net googlenet -weights_path ./networks/weights/GoogLeNet.pt -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0 -k 2
+python3 iterative_fi.py -dataset cifar10 -dataset_path ./data -net googlenet -weights_path ./networks/weights/GoogLeNet.pt -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0 -k 2
 
 ```
 
@@ -137,7 +137,7 @@ python3 iterative_fi.py -dataset mnist -dataset_path ./data --net googlenet -wei
 
 ```bash
 
-python3 iterative_fi.py -dataset mnist -dataset_path ./data --net googlenet -weights_path ./networks/weights/GoogLeNet.pt -layer_name conv1.conv -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0 -k 2
+python3 iterative_fi.py -dataset cifar10 -dataset_path ./data -net googlenet -weights_path ./networks/weights/GoogLeNet.pt -layer_name conv1.conv -results_path ./results -e_start 0.05 -e_goal 0.01 -conf 0.99 -p0 0.5 -seed 0 -k 2
 
 ```
 
